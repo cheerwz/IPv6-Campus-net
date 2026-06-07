@@ -1,0 +1,62 @@
+{
+  "timestamp": "2026-06-07T17:37:23.164435",
+  "tests": [
+    {
+      "name": "本机IPv6地址检查",
+      "status": "WARN",
+      "detail": "仅有链路本地地址, 未获取GUA(DHCPv6可能异常)",
+      "duration_ms": 0,
+      "time": "17:37:08"
+    },
+    {
+      "name": "Ping gateway_teaching",
+      "status": "FAIL",
+      "detail": "不可达 (rc=1) ",
+      "duration_ms": 3046.5,
+      "time": "17:37:11"
+    },
+    {
+      "name": "Ping core_loopback",
+      "status": "FAIL",
+      "detail": "不可达 (rc=1) ",
+      "duration_ms": 3043.3,
+      "time": "17:37:14"
+    },
+    {
+      "name": "Ping dns_server",
+      "status": "FAIL",
+      "detail": "不可达 (rc=1) ",
+      "duration_ms": 3053.1,
+      "time": "17:37:17"
+    },
+    {
+      "name": "Ping border_router",
+      "status": "FAIL",
+      "detail": "不可达 (rc=1) ",
+      "duration_ms": 3045.4,
+      "time": "17:37:20"
+    },
+    {
+      "name": "DNS teaching.campus6.example.edu",
+      "status": "PASS",
+      "detail": "AAAA记录解析成功",
+      "duration_ms": 181.2,
+      "time": "17:37:21"
+    },
+    {
+      "name": "跨子网通信(教学→办公)",
+      "status": "FAIL",
+      "detail": "子网间不通, 检查OSPFv3路由",
+      "duration_ms": 2046.2,
+      "time": "17:37:23"
+    }
+  ],
+  "summary": {
+    "total": 7,
+    "passed": 1,
+    "failed": 5,
+    "warned": 1,
+    "skipped": 0,
+    "pass_rate": "14.3%"
+  }
+}

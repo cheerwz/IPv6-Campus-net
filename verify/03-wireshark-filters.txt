@@ -1,0 +1,164 @@
+====================================================================
+ Wireshark 抓包过滤表达式 — IPv6校园网测试专用
+ 用法: 复制到Wireshark过滤器栏, 或用作 tcpdump -i eth0 <filter>
+====================================================================
+
+---- 1. 全局IPv6流量 ----
+# 抓取所有IPv6流量
+ip6
+# 只抓指定前缀的流量(单向)
+ip6.src == 2001:db8:acad::/48
+ip6.dst == 2001:db8:acad::/48
+# 指定前缀双向
+ip6.src == 2001:db8:acad::/48 or ip6.dst == 2001:db8:acad::/48
+
+
+---- 2. ICMPv6协议族 ----
+# 所有ICMPv6
+icmpv6
+# 邻居发现协议(NDP)
+icmpv6.type == 133 or icmpv6.type == 134 or icmpv6.type == 135 or icmpv6.type == 136 or icmpv6.type == 137
+# 等价简写
+icmpv6.type in {133 134 135 136 137}
+
+# --- 各类NDP消息 ---
+# RA (路由器通告)
+icmpv6.type == 134
+# 含RA选项分析
+icmpv6.type == 134 and icmpv6.opt.prefix
+# RS (路由器请求)
+icmpv6.type == 133
+# NS (邻居请求)
+icmpv6.type == 135
+# NA (邻居通告)
+icmpv6.type == 136
+# 重复地址检测 (NS目标为本机Tentative地址)
+icmpv6.type == 135 and icmpv6.target_address == ff80::/10
+
+# --- ping (Echo) ---
+icmpv6.type == 128 or icmpv6.type == 129
+# 简写
+icmpv6.type in {128 129}
+
+# --- PMTUD (路径MTU发现) ---
+icmpv6.type == 2
+# 或抓取所有错误消息
+icmpv6.type in {1 2 3 4}
+
+# --- 限速抓ICMPv6 (避免NDP泛洪) ---
+icmpv6 and not (icmpv6.type in {133 134 135 136})
+
+
+---- 3. DHCPv6 ----
+# 所有DHCPv6 (客户端546, 服务器547)
+udp.port == 546 or udp.port == 547
+# 客户端到服务器 (Solicit/Request/Renew/Rebind/Release)
+udp.dstport == 547
+# 服务器到客户端 (Advertise/Reply)
+udp.srcport == 547
+# 特定消息类型 (DHCPv6 type在BOOTP options中)
+dhcpv6.msgtype == 1     # Solicit
+dhcpv6.msgtype == 2     # Advertise
+dhcpv6.msgtype == 3     # Request
+dhcpv6.msgtype == 7     # Reply
+dhcpv6.msgtype == 8     # Release
+# DHCPv6 地址获取完整流程
+dhcpv6.msgtype in {1 2 3 7}
+# 含IA选项分析
+dhcpv6 and dhcpv6.iaaddr
+
+
+---- 4. IPsec加密流量 ----
+# ISAKMP/IKEv2协商 (UDP 500)
+udp.port == 500
+# NAT-Traversal (UDP 4500)
+udp.port == 4500
+# ESP封装包 (IP协议号50)
+esp
+# AH封装包 (IP协议号51)
+ah
+# 所有VPN相关 (IKE + ESP + AH)
+udp.port == 500 or udp.port == 4500 or esp or ah
+# IKEv2初始交换
+udp.port == 500 and udp.length > 100
+# ESP隧道流量(已加密, 通常只能看到SPI)
+esp.spi
+
+
+---- 5. OSPFv3路由协议 ----
+# OSPFv3报文 (IP协议号89)
+(ip6.proto == 89) or ospf
+# OSPFv3 Hello
+ospf.msg == 1
+# OSPFv3 LSU (链路状态更新)
+ospf.msg == 4
+# OSPFv3 LSA
+ospf and ospf.lsa
+# 排除Hello (只看重要路由更新)
+ospf and not ospf.msg == 1
+
+
+---- 6. DNS (AAAA记录) ----
+# AAAA查询/响应
+dns.qry.type == 28
+dns.resp.type == 28
+# 指定域名
+dns.qry.name contains "campus6"
+dns.qry.name == "teaching.campus6.example.edu"
+
+
+---- 7. NAT64/DNS64 合成地址流量 ----
+# Well-Known Prefix流量
+ip6.addr == 64:ff9b::/96
+# 源或目的为合成地址
+ip6.src == 64:ff9b::/96 or ip6.dst == 64:ff9b::/96
+
+
+---- 8. 安全审计: 异常检测 ----
+# 非法RA (非路由器发送的RA)
+!((ip6.src == fe80::ff:1) or (ip6.src == fe80::ff:2)) and icmpv6.type == 134
+# 源地址伪造 (外部源地址伪造成内部前缀)
+ip6.src == 2001:db8:acad::/48 and ip6.dst != 2001:db8:acad::/48
+# 同一子网内大流量 (可能的横向攻击)
+ip6.src == 2001:db8:acad:30::/64 and ip6.dst == 2001:db8:acad:30::/64
+# 管理网段异常访问
+ip6.dst == 2001:db8:acad::/64 and not (ip6.src == 2001:db8:acad::/64)
+
+
+---- 9. 性能测试专用 ----
+# 吞吐量测试 (iPerf3 IPv6)
+tcp.port == 5201 or udp.port == 5201
+# HTTP/HTTPS
+tcp.port in {80 443} and ip6
+
+
+---- 10. tcpdump 命令行等效 ----
+# 抓取所有IPv6保存到文件
+sudo tcpdump -i eth0 -w ipv6_test.pcap -s 0 ip6
+# 只抓ICMPv6
+sudo tcpdump -i eth0 -n icmp6
+# 只抓DHCPv6
+sudo tcpdump -i eth0 -n 'udp port 546 or udp port 547'
+# 只抓OSPFv3
+sudo tcpdump -i eth0 -n proto 89
+# 只抓ESP
+sudo tcpdump -i eth0 -n esp
+# 实时查看RA报文
+sudo tcpdump -i eth0 -n -v 'icmp6[icmp6type]==134'
+# 抓取指定VLAN (带VLAN标签)
+sudo tcpdump -i eth0 -n -e 'vlan 10 and ip6'
+
+
+---- 11. Wireshark专属技巧 ----
+# 统计 → IPv6 Statistics → 查看地址活跃度
+# 统计 → Protocol Hierarchy → 查看IPv6流量占比
+# 右键IPv6包 → Follow → UDP/TCP Stream → 追踪会话
+# 显示过滤器 + ip6.version == 6 (确认是IPv6而非IPv4)
+# 列自定义: 添加 "IPv6 Src", "IPv6 Dst", "ICMPv6 Type"
+# 着色规则: View→Coloring Rules→New→icmpv6.type==134 → Red背景
+
+
+====================================================================
+ 提示: 在Wireshark中可使用 || 连接多个过滤条件
+ 示例: (udp.port==547) || (icmpv6.type in {133 134 135 136}) || (ospf)
+====================================================================
